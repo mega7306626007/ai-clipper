@@ -53,6 +53,16 @@ def build_ass(words: list[dict], clip_start: float, clip_end: float, style: dict
     upper = bool(st.get("uppercase", True))
     base_c = _ass_color(st.get("color", "#FFFFFF"))
     hi_c = _ass_color(st.get("highlight_color", "#FFE600"))
+    keyword_color = st.get("keyword_color")
+    keyword_c = _ass_color(keyword_color) if keyword_color else None
+    keywords = {str(word).casefold().strip() for word in (st.get("keywords") or [])}
+
+    def token_color(token: str) -> str:
+        normalized = re.sub(r"^\W+|\W+$", "", token).casefold()
+        if keyword_c and (normalized in keywords or re.search(r"\d", normalized)):
+            return keyword_c
+        return base_c
+
     out_c = _ass_color(st.get("outline_color", "#000000"))
     back_c = _ass_color("#000000", 0x80)
     bold = -1 if st.get("bold", True) else 0
@@ -87,8 +97,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if b <= a:
             continue
         toks = [_clean(w["word"], upper) for w in ln]
+        colors = [token_color(tok) for tok in toks]
+
+        def colored_token(index: int) -> str:
+            tok, color = toks[index], colors[index]
+            return r"{\c" + color + "}" + tok + r"{\c" + base_c + "}" if color != base_c else tok
+
         if not st.get("karaoke", True):
-            events.append((a, b, " ".join(toks)))
+            events.append((a, b, " ".join(colored_token(i) for i in range(len(toks)))))
             continue
         for wi, w in enumerate(ln):
             wa = a if wi == 0 else max(a, w["start"] - clip_start)
@@ -98,9 +114,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             parts = []
             for tj, tok in enumerate(toks):
                 if tj == wi:
-                    parts.append(r"{\c" + hi_c + r"\fscx108\fscy108}" + tok + r"{\c" + base_c + r"\fscx100\fscy100}")
+                    parts.append(r"{\c" + (colors[tj] if colors[tj] != base_c else hi_c) + r"\fscx108\fscy108}" + tok + r"{\c" + base_c + r"\fscx100\fscy100}")
                 else:
-                    parts.append(tok)
+                    parts.append(colored_token(tj))
             events.append((wa, wb, " ".join(parts)))
     body = "".join(f"Dialogue: 0,{_ts(a)},{_ts(b)},Cap,,0,0,0,,{txt}\n" for a, b, txt in events)
     return header + body
