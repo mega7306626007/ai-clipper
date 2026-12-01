@@ -115,6 +115,9 @@ captions:
   # Colors as #RRGGBB.
   color: "#FFFFFF"
   highlight_color: "#FFE600"
+  # Optional persistent color for numbers and custom keywords.
+  keyword_color: null
+  keywords: []
   outline_color: "#000000"
   outline: 7
   shadow: 2
